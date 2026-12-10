@@ -1,0 +1,13 @@
+# Optional: a MongoDB that keeps data between runs.
+#   docker compose up -d
+#   MONGO_URL=mongodb://127.0.0.1:27017/playground npm run dev
+services:
+  mongo:
+    image: mongo:8
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+volumes:
+  mongo-data:
