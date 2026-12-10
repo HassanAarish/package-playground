@@ -39,7 +39,7 @@ npm run seed                                               # put the demo data b
 
 ### Settings
 
-Copy `.env.example` to `.env` to change them. All are optional.
+Copy `.env.example` to `.env` (in this folder) to change them: the API, the web app and `npm run seed` all read it. All are optional, and variables already set in your shell win.
 
 | Variable | Default | Used by |
 | :-- | :-- | :-- |

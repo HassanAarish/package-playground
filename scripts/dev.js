@@ -7,15 +7,41 @@ const apps = [
   { name: "web", color: "\x1b[35m", workspace: "apps/web" },
 ];
 
-const children = apps.map(({ name, color, workspace }) => {
-  const child = spawn("npm", ["run", "dev", "-w", workspace], { stdio: ["ignore", "pipe", "pipe"], env: process.env });
-  const prefix = `${color}${name.padEnd(3)}\x1b[0m │ `;
-  const print = (stream) => (chunk) => {
-    for (const line of chunk.toString().split("\n")) if (line.trim()) stream.write(prefix + line + "\n");
+/** Prints whole lines only: a line split across two chunks of output is printed once, complete. */
+function linePrinter(stream, prefix) {
+  let partial = "";
+  return {
+    write(chunk) {
+      const lines = (partial + chunk.toString()).split("\n");
+      partial = lines.pop();
+      for (const line of lines) if (line.trim()) stream.write(prefix + line + "\n");
+    },
+    flush() {
+      if (partial.trim()) stream.write(prefix + partial + "\n");
+      partial = "";
+    },
   };
-  child.stdout.on("data", print(process.stdout));
-  child.stderr.on("data", print(process.stderr));
+}
+
+const children = apps.map(({ name, color, workspace }) => {
+  const prefix = `${color}${name.padEnd(3)}\x1b[0m │ `;
+  // On Windows, npm is npm.cmd, which needs a shell to run.
+  const child = spawn("npm", ["run", "dev", "-w", workspace], {
+    stdio: ["ignore", "pipe", "pipe"],
+    env: process.env,
+    shell: process.platform === "win32",
+  });
+  const out = linePrinter(process.stdout, prefix);
+  const err = linePrinter(process.stderr, prefix);
+  child.stdout.on("data", (chunk) => out.write(chunk));
+  child.stderr.on("data", (chunk) => err.write(chunk));
+  child.on("error", (error) => {
+    console.error(`${prefix}couldn't start: ${error.message}`);
+    stop(1);
+  });
   child.on("exit", (code) => {
+    out.flush();
+    err.flush();
     if (code) console.error(`${prefix}stopped with exit code ${code}`);
     stop(code ?? 0);
   });
