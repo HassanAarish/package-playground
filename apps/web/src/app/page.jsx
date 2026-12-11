@@ -8,6 +8,12 @@ const packages = [
     features: ["URL-driven page and sort (Next.js App Router)", "rowKey on MongoDB ids", "Clickable rows", "\"Showing 1–25 of 312\" summary", "Column alignment and classes", "Custom empty state"],
     href: "/customers",
   },
+  {
+    name: "stripe-webhook-kit",
+    what: "The Billing page: the subscription only changes through signed Stripe webhooks, each processed exactly once. A simulator sends real signed events, so it works without a Stripe account.",
+    features: ["Signature checks", "Exactly-once processing in MongoDB", "Duplicate deliveries skipped", "10 simultaneous deliveries, processed once", "Stripe Checkout in test mode"],
+    href: "/billing",
+  },
 ];
 
 export default function Home() {

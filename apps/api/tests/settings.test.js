@@ -1,23 +1,50 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { databaseName } from "../src/db.js";
-import { loadEnv } from "../src/env.js";
+import { LOCAL_WEBHOOK_SECRET, loadEnv } from "../src/env.js";
 
 describe("loadEnv", () => {
-  test("defaults to port 4500 and the in-memory database", () => {
-    assert.deepEqual(loadEnv({}), { port: 4500, mongoUrl: "" });
+  test("defaults: port 4500, in-memory database, Stripe off, local webhook secret", () => {
+    const env = loadEnv({});
+    assert.equal(env.port, 4500);
+    assert.equal(env.mongoUrl, "");
+    assert.equal(env.stripeSecretKey, "");
+    assert.equal(env.stripeWebhookSecret, LOCAL_WEBHOOK_SECRET);
+    assert.equal(env.webUrl, "http://localhost:3500");
+    assert.equal(env.production, false);
   });
 
-  test("a blank PORT or MONGO_URL counts as unset", () => {
-    assert.deepEqual(loadEnv({ PORT: "", MONGO_URL: "  " }), { port: 4500, mongoUrl: "" });
-    assert.equal(loadEnv({ PORT: "  " }).port, 4500);
+  test("blank values count as unset", () => {
+    const env = loadEnv({ PORT: "", MONGO_URL: "  ", STRIPE_WEBHOOK_SECRET: " " });
+    assert.equal(env.port, 4500);
+    assert.equal(env.mongoUrl, "");
+    assert.equal(env.stripeWebhookSecret, LOCAL_WEBHOOK_SECRET);
   });
 
-  test("reads PORT and MONGO_URL", () => {
-    assert.deepEqual(loadEnv({ PORT: "8080", MONGO_URL: " mongodb://db:27017/shop " }), {
-      port: 8080,
-      mongoUrl: "mongodb://db:27017/shop",
+  test("reads every setting", () => {
+    const env = loadEnv({
+      PORT: "8080",
+      MONGO_URL: " mongodb://db:27017/shop ",
+      JWT_SECRET: "jwt",
+      WEB_URL: "https://playground.example",
+      STRIPE_SECRET_KEY: "sk_test_123",
+      STRIPE_WEBHOOK_SECRET: "whsec_123",
     });
+    assert.deepEqual(
+      [env.port, env.mongoUrl, env.jwtSecret, env.webUrl, env.stripeSecretKey, env.stripeWebhookSecret],
+      [8080, "mongodb://db:27017/shop", "jwt", "https://playground.example", "sk_test_123", "whsec_123"],
+    );
+  });
+
+  test("without JWT_SECRET, makes a random one (different on every start)", () => {
+    const [a, b] = [loadEnv({}).jwtSecret, loadEnv({}).jwtSecret];
+    assert.match(a, /^[0-9a-f]{64}$/);
+    assert.notEqual(a, b);
+  });
+
+  test("production requires JWT_SECRET", () => {
+    assert.throws(() => loadEnv({ NODE_ENV: "production" }), /JWT_SECRET must be set in production/);
+    assert.equal(loadEnv({ NODE_ENV: "production", JWT_SECRET: "x" }).production, true);
   });
 
   test("refuses ports that can't exist", () => {

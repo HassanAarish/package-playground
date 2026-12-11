@@ -1,4 +1,6 @@
 // npm run seed: puts the demo data back in the MongoDB at MONGO_URL.
+import "./load-dotenv.js";
+import { seedAccounts } from "./accounts/accounts.js";
 import { seedCustomers } from "./customers/seed.js";
 import { connectDatabase } from "./db.js";
 import { loadEnv } from "./env.js";
@@ -10,5 +12,6 @@ if (!env.mongoUrl) {
 }
 const database = await connectDatabase(env.mongoUrl);
 const count = await seedCustomers(database.db);
-console.log(`seed: ${count} customers`);
+await seedAccounts(database.db);
+console.log(`seed: ${count} customers, and the demo account`);
 await database.close();

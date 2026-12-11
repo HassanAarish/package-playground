@@ -2,6 +2,8 @@
 // Ctrl+C stops both.
 import { spawn } from "node:child_process";
 
+const windows = process.platform === "win32";
+
 const apps = [
   { name: "api", color: "\x1b[36m", workspace: "apps/api" },
   { name: "web", color: "\x1b[35m", workspace: "apps/web" },
@@ -25,11 +27,13 @@ function linePrinter(stream, prefix) {
 
 const children = apps.map(({ name, color, workspace }) => {
   const prefix = `${color}${name.padEnd(3)}\x1b[0m │ `;
-  // On Windows, npm is npm.cmd, which needs a shell to run.
+  // On Windows, npm is npm.cmd, which needs a shell to run. Elsewhere each app gets its own
+  // process group, so stopping it also stops what npm started (such as the Next.js server).
   const child = spawn("npm", ["run", "dev", "-w", workspace], {
     stdio: ["ignore", "pipe", "pipe"],
     env: process.env,
-    shell: process.platform === "win32",
+    shell: windows,
+    detached: !windows,
   });
   const out = linePrinter(process.stdout, prefix);
   const err = linePrinter(process.stderr, prefix);
@@ -52,7 +56,14 @@ let stopping = false;
 function stop(code) {
   if (stopping) return;
   stopping = true;
-  for (const child of children) child.kill("SIGTERM");
+  for (const child of children) {
+    try {
+      if (windows) child.kill("SIGTERM");
+      else process.kill(-child.pid, "SIGTERM"); // the whole group: npm and everything it started
+    } catch {
+      // Already stopped.
+    }
+  }
   process.exitCode = code;
 }
 process.on("SIGINT", () => stop(0));

@@ -1,4 +1,7 @@
+import "./load-dotenv.js";
+import { seedAccounts } from "./accounts/accounts.js";
 import { createApp } from "./app.js";
+import { prepareBilling } from "./billing/webhooks.js";
 import { seedIfEmpty } from "./customers/seed.js";
 import { connectDatabase } from "./db.js";
 import { loadEnv } from "./env.js";
@@ -6,11 +9,14 @@ import { loadEnv } from "./env.js";
 const env = loadEnv();
 const database = await connectDatabase(env.mongoUrl);
 if (await seedIfEmpty(database.db)) console.log("api: seeded the demo data");
+await seedAccounts(database.db);
+await prepareBilling(database.db);
 
 // Express 5 calls this callback on failure too, with the error (e.g. the port is taken).
-const server = createApp(database.db).listen(env.port, async (error) => {
+const server = createApp(database.db, env).listen(env.port, async (error) => {
   if (!error) {
     console.log(`api: http://localhost:${env.port} (${database.description})`);
+    console.log(`api: Stripe Checkout ${env.stripeSecretKey ? "on (test key set)" : "off (set STRIPE_SECRET_KEY to try it)"}; webhook simulator ${env.production ? "off" : "on"}`);
     return;
   }
   // Fail loudly: another app on this port would otherwise answer the web app's requests.
