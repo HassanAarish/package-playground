@@ -13,12 +13,17 @@ import { codeFailure, withTwoFactor } from "./twoFactor.js";
  * @param {import("mongodb").Db} db
  * @param {import("two-factor-kit").TwoFactor} twoFactor
  */
-export function securityRoutes(db, env, twoFactor) {
+export function securityRoutes(db, env, twoFactor, notifications) {
   const router = Router();
   router.use(requireAuth(db, env.jwtSecret));
   const id = (req) => String(req.accountId);
   const code = (req) => String(req.body?.code ?? "");
-  const freshSession = async (req) => signSession(await endAllSessions(db, req.accountId), env.jwtSecret);
+  /** Ends every session (and its live-notification sockets), and returns a fresh token for this one. */
+  const freshSession = async (req) => {
+    const account = await endAllSessions(db, req.accountId);
+    await notifications.disconnectOldSessions(account._id, account.sessionVersion);
+    return signSession(account, env.jwtSecret);
+  };
   const send = async (res, result, ok) => {
     if (result.ok) return res.json(await ok(result));
     const { status, body } = codeFailure(result);
@@ -38,19 +43,42 @@ export function securityRoutes(db, env, twoFactor) {
   // POST /api/security/2fa/confirm  { code }: turns 2FA on; returns the backup codes once, and a fresh session
   router.post("/2fa/confirm", async (req, res) => {
     const result = await withTwoFactor(() => twoFactor.confirmSetup(id(req), code(req)));
-    await send(res, result, async (r) => ({ backupCodes: r.backupCodes, token: await freshSession(req) }));
+    await send(res, result, async (r) => {
+      const token = await freshSession(req);
+      await notifications.send(req.accountId, {
+        type: "security.2fa_enabled",
+        title: "Two-factor authentication is on",
+        body: "Your other sessions were signed out.",
+      });
+      return { backupCodes: r.backupCodes, token };
+    });
   });
 
   // POST /api/security/2fa/backup-codes  { code }: new backup codes; needs a code from the app
   router.post("/2fa/backup-codes", async (req, res) => {
     const result = await withTwoFactor(() => twoFactor.regenerateBackupCodes(id(req), code(req)));
-    await send(res, result, (r) => ({ backupCodes: r.backupCodes }));
+    await send(res, result, async (r) => {
+      await notifications.send(req.accountId, {
+        type: "security.backup_codes",
+        title: "New backup codes",
+        body: "Your old backup codes no longer work.",
+      });
+      return { backupCodes: r.backupCodes };
+    });
   });
 
   // POST /api/security/2fa/disable  { code }: turns 2FA off, with an app code or a backup code
   router.post("/2fa/disable", async (req, res) => {
     const result = await withTwoFactor(() => twoFactor.disable(id(req), code(req)));
-    await send(res, result, async () => ({ ok: true, token: await freshSession(req) }));
+    await send(res, result, async () => {
+      const token = await freshSession(req);
+      await notifications.send(req.accountId, {
+        type: "security.2fa_disabled",
+        title: "Two-factor authentication is off",
+        body: "Your other sessions were signed out.",
+      });
+      return { ok: true, token };
+    });
   });
 
   return router;

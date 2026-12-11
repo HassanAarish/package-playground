@@ -1,0 +1,30 @@
+# Weekly dependency updates. My own packages get their own group, so a new release of one
+# of them opens a pull request whose CI runs the whole app (API and browser tests) on it.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies]
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      my-packages:
+        patterns: ["dynamic-table-pkg", "stripe-webhook-kit", "two-factor-kit", "realtime-notify-kit"]
+      minor-and-patch:
+        update-types: [minor, patch]
+        exclude-patterns: ["dynamic-table-pkg", "stripe-webhook-kit", "two-factor-kit", "realtime-notify-kit"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies]
+    commit-message:
+      prefix: "ci(deps)"
+    groups:
+      github-actions:
+        patterns: ["*"]

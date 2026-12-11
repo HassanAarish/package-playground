@@ -2,7 +2,8 @@
  * Calls the API from the web app's server (server components and server actions).
  * The browser never talks to the API directly.
  */
-const API_URL = process.env.API_URL ?? "http://localhost:4500";
+// `||`, not `??`: a blank setting (API_URL= in .env) means "not set".
+const API_URL = process.env.API_URL?.trim() || "http://localhost:4500";
 
 export class ApiError extends Error {
   /** `body` is the API's answer, e.g. { error, reason, attemptsLeft } for a wrong code. */

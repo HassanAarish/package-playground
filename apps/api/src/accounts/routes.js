@@ -34,7 +34,7 @@ export function requireAuth(db, jwtSecret) {
  * @param {import("mongodb").Db} db
  * @param {import("two-factor-kit").TwoFactor} twoFactor
  */
-export function authRoutes(db, env, twoFactor) {
+export function authRoutes(db, env, twoFactor, notifications) {
   const router = Router();
   const accounts = accountsCollection(db);
   const session = (account) => ({ token: signSession(account, env.jwtSecret), account: publicAccount(account) });
@@ -91,6 +91,14 @@ export function authRoutes(db, env, twoFactor) {
     }
     const account = await accounts.findOne({ _id: new ObjectId(ticket.sub) });
     if (!account) throw new HttpError(401, TICKET_EXPIRED);
+    if (result.method === "backup-code") {
+      const left = result.backupCodesLeft;
+      await notifications.send(account._id, {
+        type: "security.backup_code_used",
+        title: "Signed in with a backup code",
+        body: `${left} backup code${left === 1 ? "" : "s"} left.${left <= 3 ? " Make new ones on the Security page." : ""}`,
+      });
+    }
     res.json({ ...session(account), method: result.method, backupCodesLeft: result.backupCodesLeft });
   });
 

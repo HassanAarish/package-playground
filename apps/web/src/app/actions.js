@@ -143,3 +143,18 @@ export async function regenerateBackupCodes(code) {
 export async function disableTwoFactor(code) {
   return keepFreshSession(await postCode("/api/security/2fa/disable", code));
 }
+
+// ---- Live notifications (realtime-notify-kit) ----
+
+/**
+ * A short-lived token for the browser's notifications socket. The browser can't read the
+ * httpOnly session cookie, so the web app's server gets one for it on every (re)connect.
+ */
+export async function getSocketToken() {
+  return attempt(() => apiAsUser("/api/notifications/socket-token", { method: "POST" }));
+}
+
+/** Sends a test notification to the signed-in account. */
+export async function sendTestNotification() {
+  return attempt(() => apiAsUser("/api/notifications/test", { method: "POST" }), { allErrors: true });
+}

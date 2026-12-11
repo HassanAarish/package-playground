@@ -1,6 +1,7 @@
 import { seedAccounts } from "../src/accounts/accounts.js";
 import { createApp } from "../src/app.js";
 import { prepareBilling } from "../src/billing/webhooks.js";
+import { prepareNotifications } from "../src/notifications/notifications.js";
 import { seedCustomers } from "../src/customers/seed.js";
 import { connectDatabase } from "../src/db.js";
 import { loadEnv } from "../src/env.js";
@@ -12,6 +13,7 @@ export async function startApi(envOverrides = {}) {
   await seedCustomers(database.db);
   await seedAccounts(database.db);
   await prepareBilling(database.db);
+  await prepareNotifications(database.db);
   const server = createApp(database.db, env).listen(0);
   await new Promise((resolve) => server.once("listening", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -32,6 +34,7 @@ export async function startApi(envOverrides = {}) {
       return { status: res.status, body: await res.json() };
     },
     async stop() {
+      server.closeAllConnections?.();
       server.close();
       await database.close();
     },

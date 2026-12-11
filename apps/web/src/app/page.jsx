@@ -20,6 +20,12 @@ const packages = [
     features: ["QR-code setup", "Two-step sign-in", "Codes that work once", "Backup codes", "Lockout after 5 wrong codes", "Secrets encrypted in MongoDB"],
     href: "/security",
   },
+  {
+    name: "realtime-notify-kit",
+    what: "The bell, the toasts and the Notifications page: payments and security changes arrive live in every open tab, through Socket.IO, and wait for you if you were away.",
+    features: ["Live in every tab", "Kept for offline users", "Read state synced across tabs", "Short-lived socket tokens", "Sockets of ended sessions disconnected", "React hooks"],
+    href: "/notifications",
+  },
 ];
 
 export default function Home() {

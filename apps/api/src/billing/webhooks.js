@@ -32,8 +32,10 @@ export async function prepareBilling(db) {
  *
  * @param {import("mongodb").Db} db
  * @param {import("stripe").Stripe} stripe
+ * @param {ReturnType<typeof import("../notifications/notifications.js").createNotifications>} notifications
+ *   Each handled event also notifies the account (realtime-notify-kit).
  */
-export function createWebhooks(db, stripe, secret) {
+export function createWebhooks(db, stripe, secret, notifications) {
   const accounts = accountsCollection(db);
 
   /** Updates the account's billing and notes what happened, once per event. */
@@ -70,6 +72,13 @@ export function createWebhooks(db, stripe, secret) {
         { status: "active", stripeCustomerId: session.customer, stripeSubscriptionId: session.subscription },
         "Subscribed through Stripe Checkout",
       );
+      if (account) {
+        await notifications.send(account._id, {
+          type: "billing.subscribed",
+          title: "You're subscribed to Playground Pro",
+          body: "Thanks! Your plan is active.",
+        });
+      }
     })
     .on("customer.subscription.updated", async (event) => {
       const subscription = event.data.object;
@@ -77,7 +86,11 @@ export function createWebhooks(db, stripe, secret) {
       await record(event, await byCustomer(subscription.customer), status && { status }, `Subscription is now ${subscription.status}`);
     })
     .on("customer.subscription.deleted", async (event) => {
-      await record(event, await byCustomer(event.data.object.customer), { status: "canceled" }, "Subscription canceled");
+      const account = await byCustomer(event.data.object.customer);
+      await record(event, account, { status: "canceled" }, "Subscription canceled");
+      if (account) {
+        await notifications.send(account._id, { type: "billing.canceled", title: "Subscription canceled", body: "Playground Pro has ended." });
+      }
     })
     // A payment went through: keep it (once, by invoice id), and a past-due account is active again.
     .on("invoice.paid", async (event) => {
@@ -98,8 +111,17 @@ export function createWebhooks(db, stripe, secret) {
       );
       const amount = `${(invoice.amount_paid / 100).toFixed(2)} ${invoice.currency.toUpperCase()}`;
       await record(event, account, account.billing.status === "past_due" ? { status: "active" } : null, `Payment of ${amount} received`);
+      await notifications.send(account._id, { type: "billing.payment", title: "Payment received", body: `${amount} for Playground Pro.` });
     })
     .on("invoice.payment_failed", async (event) => {
-      await record(event, await byCustomer(event.data.object.customer), { status: "past_due" }, "A payment failed");
+      const account = await byCustomer(event.data.object.customer);
+      await record(event, account, { status: "past_due" }, "A payment failed");
+      if (account) {
+        await notifications.send(account._id, {
+          type: "billing.payment_failed",
+          title: "A payment failed",
+          body: "Update your card to keep Playground Pro.",
+        });
+      }
     });
 }

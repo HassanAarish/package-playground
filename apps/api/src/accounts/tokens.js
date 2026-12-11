@@ -7,10 +7,18 @@ import jwt from "jsonwebtoken";
  *   it changes (2FA turned on or off), every older session stops working.
  * - "2fa": the password was right, but the code from the authenticator app is still
  *   needed. Valid for 5 minutes, for the second sign-in step only, and only once (`jti`).
+ * - "socket": lets the browser connect to live notifications. Valid for 5 minutes (each
+ *   reconnect gets a new one), and carries the session version like a session does.
  */
 export function signSession(account, secret) {
   return jwt.sign({ sub: String(account._id), purpose: "session", v: account.sessionVersion ?? 0 }, secret, {
     expiresIn: "7d",
+  });
+}
+
+export function signSocketToken(account, secret) {
+  return jwt.sign({ sub: String(account._id), purpose: "socket", v: account.sessionVersion ?? 0 }, secret, {
+    expiresIn: "5m",
   });
 }
 
