@@ -24,6 +24,30 @@ export async function clearSession() {
   (await cookies()).delete(SESSION_COOKIE);
 }
 
+/**
+ * Between the password and the 2FA code, the API's short-lived ticket waits in its own
+ * httpOnly cookie, never in the page. It only works for the code step.
+ */
+export const TICKET_COOKIE = "playground_2fa_ticket";
+
+export async function setTicket(ticket) {
+  (await cookies()).set(TICKET_COOKIE, ticket, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/login",
+    maxAge: 5 * 60,
+  });
+}
+
+export async function getTicket() {
+  return (await cookies()).get(TICKET_COOKIE)?.value ?? null;
+}
+
+export async function clearTicket() {
+  (await cookies()).delete({ name: TICKET_COOKIE, path: "/login" });
+}
+
 /** Calls the API as the signed-in user. */
 export async function apiAsUser(path, init = {}) {
   const token = await getToken();

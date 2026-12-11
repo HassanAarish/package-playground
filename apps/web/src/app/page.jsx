@@ -14,6 +14,12 @@ const packages = [
     features: ["Signature checks", "Exactly-once processing in MongoDB", "Duplicate deliveries skipped", "10 simultaneous deliveries, processed once", "Stripe Checkout in test mode"],
     href: "/billing",
   },
+  {
+    name: "two-factor-kit",
+    what: "Sign-in and the Security page: optional two-factor authentication for every account, with an authenticator app or backup codes.",
+    features: ["QR-code setup", "Two-step sign-in", "Codes that work once", "Backup codes", "Lockout after 5 wrong codes", "Secrets encrypted in MongoDB"],
+    href: "/security",
+  },
 ];
 
 export default function Home() {

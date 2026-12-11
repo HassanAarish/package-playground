@@ -5,6 +5,8 @@ import { billingRoutes, webhookRoute } from "./billing/routes.js";
 import { createWebhooks } from "./billing/webhooks.js";
 import { customerRoutes } from "./customers/routes.js";
 import { errorHandler } from "./errors.js";
+import { securityRoutes } from "./security/routes.js";
+import { createTwoFactor } from "./security/twoFactor.js";
 
 /**
  * The API. Only the web app's server calls it (the browser never does), so there's no CORS.
@@ -29,7 +31,10 @@ export function createApp(db, env) {
     res.json({ ok: true });
   });
 
-  app.use("/api/auth", authRoutes(db, env));
+  // two-factor-kit: used by sign-in (the second step) and the Security settings
+  const twoFactor = createTwoFactor(db, env);
+  app.use("/api/auth", authRoutes(db, env, twoFactor));
+  app.use("/api/security", securityRoutes(db, env, twoFactor));
 
   // dynamic-table-pkg: server-side paging, sorting and search
   app.use("/api/customers", customerRoutes(db));

@@ -12,6 +12,7 @@ const nav = [
   { href: "/", label: "Overview" },
   { href: "/customers", label: "Customers" },
   { href: "/billing", label: "Billing" },
+  { href: "/security", label: "Security" },
 ];
 
 export default async function RootLayout({ children }) {

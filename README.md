@@ -13,7 +13,7 @@ The web app's server calls the API; the browser never does. The data is constant
 | :-- | :-- | :-- |
 | [dynamic-table-pkg](https://www.npmjs.com/package/dynamic-table-pkg) | `/customers` | Pages loaded by the API with the page, size and sort in the URL; `rowKey: "_id"`; clickable rows (mouse and keyboard); the "Showing 1–25 of 312" summary; column alignment and classes; a custom empty state with "Clear filters" |
 | [stripe-webhook-kit](https://www.npmjs.com/package/stripe-webhook-kit) | `/billing` | A subscription that only changes through signed Stripe webhooks: signature checks, exactly-once processing in MongoDB (`MongoStore`), duplicate and simultaneous deliveries, handlers safe to re-run. Stripe Checkout in test mode, and a webhook simulator that needs no Stripe account |
-| [two-factor-kit](https://www.npmjs.com/package/two-factor-kit) | coming next | |
+| [two-factor-kit](https://www.npmjs.com/package/two-factor-kit) | `/security`, `/login/2fa` | Optional 2FA for every account: QR-code setup confirmed with the first code, a two-step sign-in (the password gives a short-lived ticket in an httpOnly cookie, the code gives the session), codes that work once, backup codes (shown once, regenerated with an app code), a lockout after 5 wrong codes, and secrets encrypted in MongoDB (`MongoStore`) |
 
 ## Run it
 
@@ -52,6 +52,7 @@ Copy `.env.example` to `.env` (in this folder) to change them: the API, the web 
 | `WEB_URL` | `http://localhost:3500` | API, where Stripe Checkout sends people back |
 | `STRIPE_SECRET_KEY` | empty: Checkout off | API. A Stripe **test** key (`sk_test_…`) |
 | `STRIPE_WEBHOOK_SECRET` | a local-only secret | API. The endpoint's signing secret (`whsec_…`) |
+| `TWO_FACTOR_KEY` | random on every start (in-memory database only) | API. Encrypts 2FA secrets. Required with `MONGO_URL` and in production, so stored secrets stay readable after a restart. Create one with `npm run 2fa:key -w apps/api` |
 
 If the API's port is taken by another program, it stops with a clear message instead of starting.
 
@@ -69,6 +70,17 @@ The Billing page works in two ways:
 
   Pay with Stripe's test card `4242 4242 4242 4242`, any future date and any CVC.
 
+## Two-factor authentication (two-factor-kit)
+
+On the Security page, turn on 2FA, scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password and others), and enter its first code. Save the backup codes it shows: they're only shown once. From then on, signing in asks for a code after the password.
+
+- Each code works once; a reused code is refused.
+- A backup code works instead of the app, once each.
+- 5 wrong codes in a row lock the account for 15 minutes.
+- New backup codes need a code from the app; turning 2FA off needs an app code or a backup code.
+- Turning 2FA on or off signs out every other session of the account (for example someone who signed in with a stolen password); the browser making the change stays signed in.
+- The ticket between the password and the code lasts 5 minutes and signs in only once. If it expires, or 2FA is turned off meanwhile, the code page sends you back to sign in with a short explanation.
+
 ## Tests
 
 ```bash
@@ -80,6 +92,7 @@ Runs the API tests (Node's built-in test runner, with an in-memory MongoDB):
 - Customers: paging, sorting, search, filters, input checks, and that pages never repeat or skip a customer
 - Accounts: sign-up and sign-in rules, and protected routes
 - Billing: signed webhook deliveries through stripe-webhook-kit, wrong and missing signatures, duplicates, 10 simultaneous deliveries processed once, and the subscription's life cycle
+- Two-factor authentication: setup, the two-step sign-in, tickets and sessions that can't be swapped, tickets that sign in once, codes that work once, backup codes, the lockout, other sessions ending when 2FA changes, a changed `TWO_FACTOR_KEY` (a clear 503, and 2FA stays on), new backup codes and turning it off
 - Settings: every environment variable, including blank values
 
 ## Adding a package
@@ -94,4 +107,5 @@ Runs the API tests (Node's built-in test runner, with an in-memory MongoDB):
 | Package | Finding | Status |
 | :-- | :-- | :-- |
 | dynamic-table-pkg 0.4.0 | On page 1 of 13 the pagination shows only `1 2 … 13`, and `…` can hide a single page | [Issue #31](https://github.com/HassanAarish/dynamic-table-pkg/issues/31) |
+| two-factor-kit 0.1.0 | Works as documented: the walkthrough set up 2FA from the page's key, signed in with app and backup codes, and was locked after 5 wrong codes. Small packaging finding: `package.json` has `exports` but no `main`, so tools that don't read `exports` (and `require()` of the package's folder path) can't find it | Note for the next release |
 | stripe-webhook-kit 0.1.0 | No problems found. Of 10 simultaneous deliveries of one event, 1 was processed, 8 were skipped as duplicates and 1 got 409 ("being processed"), as documented | Works as documented |

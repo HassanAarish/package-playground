@@ -5,9 +5,11 @@
 const API_URL = process.env.API_URL ?? "http://localhost:4500";
 
 export class ApiError extends Error {
-  constructor(status, message) {
+  /** `body` is the API's answer, e.g. { error, reason, attemptsLeft } for a wrong code. */
+  constructor(status, message, body = {}) {
     super(message);
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -18,6 +20,6 @@ export async function api(path, init = {}) {
     cache: "no-store",
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, body.error ?? `API request failed (${res.status})`);
+  if (!res.ok) throw new ApiError(res.status, body.error ?? `API request failed (${res.status})`, body);
   return body;
 }

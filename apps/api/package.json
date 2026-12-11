@@ -6,7 +6,8 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "seed": "node src/seed-cli.js",
-    "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\""
+    "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\"",
+    "2fa:key": "node -e \"import('two-factor-kit').then((m) => console.log('TWO_FACTOR_KEY=' + m.generateEncryptionKey()))\""
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -15,6 +16,7 @@
     "mongodb": "^7.10.0",
     "mongodb-memory-server": "^12.0.0",
     "stripe": "^23.3.0",
-    "stripe-webhook-kit": "^0.1.0"
+    "stripe-webhook-kit": "^0.1.0",
+    "two-factor-kit": "^0.1.0"
   }
 }

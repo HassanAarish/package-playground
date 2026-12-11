@@ -26,6 +26,7 @@ describe("loadEnv", () => {
       PORT: "8080",
       MONGO_URL: " mongodb://db:27017/shop ",
       JWT_SECRET: "jwt",
+      TWO_FACTOR_KEY: "a-key",
       WEB_URL: "https://playground.example",
       STRIPE_SECRET_KEY: "sk_test_123",
       STRIPE_WEBHOOK_SECRET: "whsec_123",
@@ -42,9 +43,23 @@ describe("loadEnv", () => {
     assert.notEqual(a, b);
   });
 
-  test("production requires JWT_SECRET", () => {
+  test("production requires JWT_SECRET and TWO_FACTOR_KEY", () => {
     assert.throws(() => loadEnv({ NODE_ENV: "production" }), /JWT_SECRET must be set in production/);
-    assert.equal(loadEnv({ NODE_ENV: "production", JWT_SECRET: "x" }).production, true);
+    assert.throws(() => loadEnv({ NODE_ENV: "production", JWT_SECRET: "x" }), /TWO_FACTOR_KEY must be set in production/);
+    const env = loadEnv({ NODE_ENV: "production", JWT_SECRET: "x", TWO_FACTOR_KEY: "k" });
+    assert.equal(env.production, true);
+    assert.equal(env.twoFactorKeyIsRandom, false);
+  });
+
+  test("MONGO_URL requires TWO_FACTOR_KEY, so stored 2FA secrets survive a restart", () => {
+    assert.throws(() => loadEnv({ MONGO_URL: "mongodb://db:27017/app" }), /TWO_FACTOR_KEY must be set when MONGO_URL is set/);
+    assert.equal(loadEnv({ MONGO_URL: "mongodb://db:27017/app", TWO_FACTOR_KEY: "k" }).twoFactorKeyIsRandom, false);
+  });
+
+  test("without TWO_FACTOR_KEY, makes a random 32-byte key", () => {
+    const env = loadEnv({});
+    assert.equal(Buffer.from(env.twoFactorKey, "base64").length, 32);
+    assert.equal(env.twoFactorKeyIsRandom, true);
   });
 
   test("refuses ports that can't exist", () => {

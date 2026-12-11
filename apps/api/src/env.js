@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { generateEncryptionKey } from "two-factor-kit";
 
 /** A local-only webhook signing secret, used by the simulator when no real one is set. */
 export const LOCAL_WEBHOOK_SECRET = "whsec_playground_local_only";
@@ -17,6 +18,13 @@ export function loadEnv(source = process.env) {
   const production = source.NODE_ENV === "production";
   const jwtSecret = value("JWT_SECRET");
   if (production && !jwtSecret) throw new Error("JWT_SECRET must be set in production");
+  const twoFactorKey = value("TWO_FACTOR_KEY");
+  if (production && !twoFactorKey) throw new Error("TWO_FACTOR_KEY must be set in production");
+  // With a real database, 2FA secrets outlive the process: a random key would make them
+  // unreadable after a restart, and lock everyone with 2FA out of their account.
+  if (value("MONGO_URL") && !twoFactorKey) {
+    throw new Error("TWO_FACTOR_KEY must be set when MONGO_URL is set. Create one with: npm run 2fa:key -w apps/api");
+  }
 
   return {
     port,
@@ -25,6 +33,13 @@ export function loadEnv(source = process.env) {
     mongoUrl: value("MONGO_URL"),
     /** Signs sign-in tokens. Without one, a random secret is made at start (sessions end on restart). */
     jwtSecret: jwtSecret || randomBytes(32).toString("hex"),
+    /**
+     * Encrypts 2FA secrets in the database (32 bytes, base64). Required with MONGO_URL and
+     * in production; with the in-memory database, a random key is made at start.
+     * Create one with: npm run 2fa:key -w apps/api
+     */
+    twoFactorKey: twoFactorKey || generateEncryptionKey(),
+    twoFactorKeyIsRandom: !twoFactorKey,
     /** Where Stripe Checkout sends people back to. */
     webUrl: value("WEB_URL") || "http://localhost:3500",
     /** Stripe test key (sk_test_…). Without it, Checkout is off but the webhook simulator works. */

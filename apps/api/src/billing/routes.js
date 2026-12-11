@@ -23,7 +23,7 @@ export const webhookRoute = (webhooks) => expressHandler(webhooks);
 export function billingRoutes(db, env, stripe) {
   const router = Router();
   const accounts = accountsCollection(db);
-  router.use(requireAuth(env.jwtSecret));
+  router.use(requireAuth(db, env.jwtSecret));
 
   const currentAccount = async (req) => {
     const account = await accounts.findOne({ _id: req.accountId });
