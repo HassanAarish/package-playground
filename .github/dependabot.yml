@@ -7,6 +7,11 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # Other people's releases wait 3 days (time for a bad release to be caught). My own
+    # packages don't wait: testing each release here as soon as it's out is the point.
+    cooldown:
+      default-days: 3
+      exclude: ["dynamic-table-pkg", "stripe-webhook-kit", "two-factor-kit", "realtime-notify-kit"]
     labels: [dependencies]
     commit-message:
       prefix: "chore(deps)"
