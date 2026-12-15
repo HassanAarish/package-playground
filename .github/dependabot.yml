@@ -1,12 +1,13 @@
-# Weekly dependency updates. My own packages get their own group, so a new release of one
-# of them opens a pull request whose CI runs the whole app (API and browser tests) on it.
+# Dependency updates. My own packages get their own group, so a new release of one of them
+# opens a pull request whose CI runs the whole app (API and browser tests) on it.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    # Daily, so a release of one of my packages is picked up within a day, not at the next
+    # weekly run. Other people's releases still wait for the cooldown below.
     schedule:
-      interval: weekly
-      day: monday
+      interval: daily
     # Other people's releases wait 3 days (time for a bad release to be caught). My own
     # packages don't wait: testing each release here as soon as it's out is the point.
     cooldown:
