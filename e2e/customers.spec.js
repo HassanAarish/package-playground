@@ -1,6 +1,4 @@
 // dynamic-table-pkg: the Customers page, with pages loaded by the API and the state in the URL.
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { expect, test } from "@playwright/test";
 import { watchConsole } from "./helpers.js";
 
@@ -109,16 +107,22 @@ test("filters and search show the table's loading state", async ({ page }) => {
   expect(await page.evaluate(() => window.loadingSeen)).toBe(true);
 });
 
-// Issue #31, fixed in dynamic-table-pkg 0.4.1: runs once the playground uses that version.
-const installed = JSON.parse(
-  readFileSync(createRequire(import.meta.url).resolve("dynamic-table-pkg/package.json"), "utf8"),
-).version;
-const [major, minor, patch] = installed.split(".").map(Number);
-// EXPECT_PAGINATION_FIX=1 runs it anyway, to check a local build before it's released.
-const hasFix = process.env.EXPECT_PAGINATION_FIX === "1" || major > 0 || minor > 4 || (minor === 4 && patch >= 1);
+// The page buttons, without "Previous" and "Next".
+const pageButtons = async (page) =>
+  (await page.locator("nav[aria-label='Table pagination'] li").allTextContents()).map((t) => t.trim()).slice(1, -1);
 
-test("page 1 of 13 offers pages 2 to 5 directly (issue #31)", async ({ page }) => {
-  test.skip(!hasFix, `needs dynamic-table-pkg 0.4.1 or newer (installed: ${installed})`);
-  const buttons = (await page.locator("nav[aria-label='Table pagination'] li").allTextContents()).map((t) => t.trim()).slice(1, -1);
-  expect(buttons).toEqual(["1", "2", "3", "4", "5", "...", "13"]);
+// Issue #31, fixed in dynamic-table-pkg 0.4.1. Checked on the first, a middle and the last page,
+// so a release that breaks the buttons again fails here before Dependabot's update is merged.
+test("the page buttons: the same number on every page, and '…' never hides a single page (issue #31)", async ({ page }) => {
+  expect(await pageButtons(page)).toEqual(["1", "2", "3", "4", "5", "...", "13"]);
+
+  await page.goto("/customers?page=7");
+  await settled(page);
+  await expect(summary(page)).toHaveText("Showing 151–175 of 312");
+  expect(await pageButtons(page)).toEqual(["1", "...", "6", "7", "8", "...", "13"]);
+
+  await page.goto("/customers?page=13");
+  await settled(page);
+  await expect(summary(page)).toHaveText("Showing 301–312 of 312");
+  expect(await pageButtons(page)).toEqual(["1", "...", "9", "10", "11", "12", "13"]);
 });
